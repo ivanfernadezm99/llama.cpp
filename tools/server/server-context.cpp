@@ -3996,7 +3996,12 @@ private:
         });
     }
 
-    // context size of a single slot, capped by --kv-unified-per-slot and by the training context of the model
+    // Context size of a single slot, capped by --kv-unified-per-slot.
+    //
+    // A model's training context is not a hard runtime limit when the caller
+    // explicitly configures RoPE/YaRN scaling.  Enforcing n_ctx_train here
+    // prevents long-context GGUFs (for example Qwen coder models extended
+    // beyond their native context) from using the requested KV cache.
     int n_ctx_slot() const {
         int res = llama_n_ctx_seq(ctx_tgt);
 
@@ -4004,7 +4009,7 @@ private:
             res = std::min(res, params_base.kv_unified_per_slot);
         }
 
-        return std::min(res, llama_model_n_ctx_train(model_tgt));
+        return res;
     }
 
     server_response_reader get_response_reader() {
